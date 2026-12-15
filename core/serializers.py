@@ -294,7 +294,9 @@ class BoardSerializer(serializers.HyperlinkedModelSerializer):
                 instance.pins.add(pin)
         if pins_to_remove:
             changed = True
-            for pin in self._get_list(pins_to_remove, instance.submitter):
+            # The owner may remove any pin on their board, including one
+            # that became private after it was added.
+            for pin in instance.pins.filter(id__in=pins_to_remove):
                 instance.pins.remove(pin)
         if changed:
             instance.save()

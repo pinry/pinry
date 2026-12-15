@@ -119,6 +119,22 @@ class BoardPrivacyTests(APITestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json()['total_pins'], 1, resp.json())
 
+    def test_should_only_owner_list_pins_of_private_board(self):
+        pin = create_pin(self.owner, image=create_image(), tags=[])
+        self.private_board.pins.add(pin)
+        url = "{}?pins__id={}".format(reverse("pin-list"), self.private_board.pk)
+
+        resp = self.client.get(url)
+        self.assertEqual(resp.json()['results'], [], resp.content)
+
+        self.client.login(username=self.non_owner.username, password='password')
+        resp = self.client.get(url)
+        self.assertEqual(resp.json()['results'], [], resp.content)
+
+        self.client.login(username=self.owner.username, password='password')
+        resp = self.client.get(url)
+        self.assertEqual([p['id'] for p in resp.json()['results']], [pin.id])
+
 
 class PinPrivacyTests(APITestCase):
 
@@ -237,6 +253,12 @@ class BoardCoverOfOtherUsersPinTests(APITestCase):
         resp = self.client.get(self.board_url)
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.json()['cover'], resp.content)
+
+    def test_should_board_owner_remove_pin(self):
+        self.client.login(username=self.board_owner.username, password='password')
+        resp = self.client.patch(self.board_url, data={"pins_to_remove": [self.pin.id]})
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(self.board.pins.exists())
 
 
 class SubmitterEmailTests(APITestCase):
