@@ -31,7 +31,9 @@ see data they should not:
   you made the pin private later. Thanks to nsqk6
   ([https://github.com/nsqk6](https://github.com/nsqk6)) for reporting it.
 - The API returned the email address of every user who submitted a pin or a
-  board, and of any user looked up by name on the profile page.
+  board, and of any user looked up by name on the profile page. Avatars still
+  use Gravatar, so the `gravatar` field (the MD5 hash of the email) stays
+  public; it can confirm a guessed email address.
 - Listing the pins of a board by its ID worked for private boards too, showing
   which public pins they hold.
 
