@@ -21,6 +21,32 @@ git tag
 The first line of output is our latest version of code.
 
 
+# v2.1.15 -> v2.1.16
+v2.1.15 and earlier have security issues that let anyone, without signing in,
+see data they should not:
+
+- A public board showed its first pin as the cover even if that pin was
+  private, with the pin's description, links and image URLs. This also
+  happened when someone added your public pin to their own public board and
+  you made the pin private later. Thanks to nsqk6
+  ([https://github.com/nsqk6](https://github.com/nsqk6)) for reporting it.
+- The API returned the email address of every user who submitted a pin or a
+  board, and of any user looked up by name on the profile page.
+- Listing the pins of a board by its ID worked for private boards too, showing
+  which public pins they hold.
+
+Since v2.1.16 board covers skip pins the viewer may not see, a user's email is
+only returned to the user themselves (`null` for everyone else), and the pins
+of a private board are only listed for its owner. Board owners can now remove
+pins that became private from their boards.
+
+Image files are still served to anyone who has their URL, so the URLs of
+private pins that were exposed before the upgrade still work. If that matters
+to you, delete those pins: deleting a pin deletes its image files when no other
+pin uses them.
+
+There is no database migration.
+
 # v2.1.14 -> v2.1.15
 v2.1.14 and earlier have a security issue (SSRF): creating a pin from a URL
 made the server download any URL, so any signed-in user (by default anyone can
