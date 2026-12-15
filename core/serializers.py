@@ -257,7 +257,10 @@ class BoardSerializer(serializers.HyperlinkedModelSerializer):
         return query.count()
 
     def get_cover(self, instance: Board) -> dict or None:
-        pin = instance.pins.first()
+        # A board may hold pins of other users that became private after
+        # being added, so filter like get_total_pins() does.
+        request = self.context['request']
+        pin = filter_private_pin(request, instance.pins.all()).first()
         if pin is None:
             return None
         return PinSerializer(pin, context=self.context).data

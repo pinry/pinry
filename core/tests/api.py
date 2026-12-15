@@ -172,6 +172,72 @@ class PinPrivacyTests(APITestCase):
         resp = self.client.get(self.private_pin_url)
         self.assertEqual(resp.status_code, 404)
 
+    def test_should_anonymous_user_not_see_private_pin_as_board_cover(self):
+        resp = self.client.get(self.board_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(resp.json()['cover'], resp.content)
+
+        # reverse("board-list") resolves to the auto-complete view, which
+        # shares the basename, so use the board list path directly.
+        resp = self.client.get("/api/v2/boards/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(resp.json()['results'][0]['cover'], resp.content)
+
+    def test_should_non_owner_not_see_private_pin_as_board_cover(self):
+        self.client.login(username=self.non_owner.username, password='password')
+        resp = self.client.get(self.board_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(resp.json()['cover'], resp.content)
+
+    def test_should_owner_see_private_pin_as_board_cover(self):
+        self.client.login(username=self.owner.username, password='password')
+        resp = self.client.get(self.board_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['cover']['id'], self.private_pin.id)
+
+    def test_should_board_cover_skip_private_pin_for_other_users(self):
+        public_pin = create_pin(self.owner, image=create_image(), tags=[])
+        self.board.pins.add(public_pin)
+
+        resp = self.client.get(self.board_url)
+        self.assertEqual(resp.json()['cover']['id'], public_pin.id, resp.content)
+
+
+class BoardCoverOfOtherUsersPinTests(APITestCase):
+    """A public board shows another user's pin that later became private."""
+
+    def setUp(self):
+        super(BoardCoverOfOtherUsersPinTests, self).setUp()
+        self.pin_owner = create_user("pin_owner")
+        self.board_owner = create_user("board_owner")
+
+        self.pin = create_pin(self.pin_owner, image=create_image(), tags=[])
+        self.board = Board.objects.create(name="board", submitter=self.board_owner)
+        self.board_url = reverse("board-detail", kwargs={"pk": self.board.pk})
+
+        self.client.login(username=self.board_owner.username, password='password')
+        resp = self.client.patch(self.board_url, data={"pins_to_add": [self.pin.id]})
+        self.assertEqual(resp.status_code, 200)
+        self.client.logout()
+
+        self.pin.private = True
+        self.pin.save()
+
+    def tearDown(self):
+        _teardown_models()
+
+    def test_should_anonymous_user_not_see_pin_as_cover(self):
+        resp = self.client.get(self.board_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()['total_pins'], 0, resp.content)
+        self.assertIsNone(resp.json()['cover'], resp.content)
+
+    def test_should_board_owner_not_see_pin_as_cover(self):
+        self.client.login(username=self.board_owner.username, password='password')
+        resp = self.client.get(self.board_url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(resp.json()['cover'], resp.content)
+
 
 class PinTests(APITestCase):
     _JSON_TYPE = "application/json"
