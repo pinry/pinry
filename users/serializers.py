@@ -80,3 +80,12 @@ class UserSerializer(serializers.HyperlinkedModelSerializer):
         if self.context['request'].user == obj:
             return create_token_if_necessary(obj).key
         return None
+
+    def to_representation(self, instance):
+        data = super(UserSerializer, self).to_representation(instance)
+        # Users are nested in public pins and boards, and public-users
+        # answers anyone: only the user themselves may see their email.
+        request = self.context.get('request')
+        if request is None or request.user != instance:
+            data['email'] = None
+        return data

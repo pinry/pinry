@@ -93,3 +93,35 @@ class ProfileViewTest(TestCase):
         response = self.client.get(f"{url}?username={self.second_user.username}")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data[0]['token'], None)
+
+
+class UserEmailVisibilityTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='jdoe', email='jdoe@example.com', password='password',
+        )
+        User.objects.create_user(
+            username='judy', email='judy@example.com', password='password',
+        )
+        self.url = "{}?username=jdoe".format(drf_reverse('users:public-user-list'))
+
+    def test_should_anonymous_user_not_see_email(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data[0]['username'], 'jdoe')
+        self.assertIsNone(response.data[0]['email'])
+
+    def test_should_other_user_not_see_email(self):
+        self.client.login(username='judy', password='password')
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data[0]['email'])
+
+    def test_should_user_see_own_email(self):
+        self.client.login(username='jdoe', password='password')
+        response = self.client.get(self.url)
+        self.assertEqual(response.data[0]['email'], 'jdoe@example.com')
+        self.assertIsNotNone(response.data[0]['token'])
+
+        response = self.client.get(drf_reverse('users:user-list'))
+        self.assertEqual(response.data[0]['email'], 'jdoe@example.com')

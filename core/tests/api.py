@@ -239,6 +239,37 @@ class BoardCoverOfOtherUsersPinTests(APITestCase):
         self.assertIsNone(resp.json()['cover'], resp.content)
 
 
+class SubmitterEmailTests(APITestCase):
+
+    def setUp(self):
+        super(SubmitterEmailTests, self).setUp()
+        self.user = create_user("submitter")
+        pin = create_pin(self.user, image=create_image(), tags=[])
+        self.board = Board.objects.create(name="board", submitter=self.user)
+        self.board.pins.add(pin)
+
+    def tearDown(self):
+        _teardown_models()
+
+    def test_should_anonymous_user_not_see_submitter_email_of_pins(self):
+        resp = self.client.get(reverse("pin-list"))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(resp.json()['results'][0]['submitter']['email'])
+
+    def test_should_anonymous_user_not_see_submitter_email_of_boards(self):
+        resp = self.client.get(reverse("board-detail", kwargs={"pk": self.board.pk}))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIsNone(resp.json()['submitter']['email'])
+        self.assertIsNone(resp.json()['cover']['submitter']['email'])
+
+    def test_should_submitter_see_own_email(self):
+        self.client.login(username=self.user.username, password='password')
+        resp = self.client.get(reverse("pin-list"))
+        self.assertEqual(
+            resp.json()['results'][0]['submitter']['email'], self.user.email,
+        )
+
+
 class PinTests(APITestCase):
     _JSON_TYPE = "application/json"
 
