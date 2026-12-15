@@ -71,16 +71,29 @@ class BoardPrivacyTests(APITestCase):
 
     def test_should_non_owner_and_anonymous_user_has_no_permission_to_list_private_board(self):
         resp = self.client.get(self.boards_url)
-        self.assertEqual(len(resp.json()), 0, resp.json())
+        self.assertEqual(resp.json()['results'], [], resp.content)
 
         self.client.login(username=self.non_owner.username, password='password')
         resp = self.client.get(self.boards_url)
-        self.assertEqual(len(resp.json()), 0, resp.content)
+        self.assertEqual(resp.json()['results'], [], resp.content)
+
+    def test_should_non_owner_and_anonymous_user_not_auto_complete_private_board(self):
+        url = reverse("board-auto-complete-list")
+        resp = self.client.get(url)
+        self.assertEqual(resp.json(), [], resp.content)
+
+        self.client.login(username=self.non_owner.username, password='password')
+        resp = self.client.get(url)
+        self.assertEqual(resp.json(), [], resp.content)
 
     def test_should_owner_has_permission_to_list_private_board(self):
-        self.client.login(username=self.non_owner.username, password='password')
+        self.client.login(username=self.owner.username, password='password')
         resp = self.client.get(self.boards_url)
-        self.assertEqual(len(resp.json()), 0, resp.content)
+        results = resp.json()['results']
+        self.assertEqual([b['id'] for b in results], [self.private_board.id], resp.content)
+
+        resp = self.client.get(reverse("board-auto-complete-list"))
+        self.assertEqual([b['id'] for b in resp.json()], [self.private_board.id], resp.content)
 
     def test_should_non_owner_and_anonymous_user_has_no_permission_to_view_private_board(self):
         resp = self.client.get(self.board_url)
@@ -193,9 +206,7 @@ class PinPrivacyTests(APITestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.json()['cover'], resp.content)
 
-        # reverse("board-list") resolves to the auto-complete view, which
-        # shares the basename, so use the board list path directly.
-        resp = self.client.get("/api/v2/boards/")
+        resp = self.client.get(reverse("board-list"))
         self.assertEqual(resp.status_code, 200)
         self.assertIsNone(resp.json()['results'][0]['cover'], resp.content)
 
