@@ -382,6 +382,27 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#v2115-v2116" class="md-nav__link">
+    v2.1.15 -&gt; v2.1.16
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v2114-v2115" class="md-nav__link">
+    v2.1.14 -&gt; v2.1.15
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v2113-v2114" class="md-nav__link">
+    v2.1.13 -&gt; v2.1.14
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v216-v217" class="md-nav__link">
     v2.1.6 -&gt; v2.1.7
   </a>
@@ -510,6 +531,27 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#v2115-v2116" class="md-nav__link">
+    v2.1.15 -&gt; v2.1.16
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v2114-v2115" class="md-nav__link">
+    v2.1.14 -&gt; v2.1.15
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#v2113-v2114" class="md-nav__link">
+    v2.1.13 -&gt; v2.1.14
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v216-v217" class="md-nav__link">
     v2.1.6 -&gt; v2.1.7
   </a>
@@ -546,10 +588,10 @@
 <p>Generally, you should have no extra action to take if you use our docker version
 if we haven't written notes for it.</p>
 <p>If you meet some errors which include <code>no such table</code>, please have a try to run migrations in docker:</p>
-<div class="codehilite"><pre><span></span><code># <span class="nv">out</span> <span class="nv">of</span> <span class="nv">docker</span>
-<span class="nv">docker</span> <span class="k">exec</span> <span class="o">-</span><span class="nv">it</span> <span class="o">&lt;</span><span class="nv">your</span><span class="o">-</span><span class="nv">container</span><span class="o">-</span><span class="nv">id</span><span class="o">&gt;</span> <span class="nv">bash</span>
-# <span class="nv">in</span> <span class="nv">docker</span>
-<span class="nv">python</span> <span class="nv">manage</span>.<span class="nv">py</span> <span class="nv">migrate</span> 
+<div class="codehilite"><pre><span></span><code>#<span class="w"> </span><span class="nv">out</span><span class="w"> </span><span class="nv">of</span><span class="w"> </span><span class="nv">docker</span>
+<span class="nv">docker</span><span class="w"> </span><span class="k">exec</span><span class="w"> </span><span class="o">-</span><span class="nv">it</span><span class="w"> </span><span class="o">&lt;</span><span class="nv">your</span><span class="o">-</span><span class="nv">container</span><span class="o">-</span><span class="nv">id</span><span class="o">&gt;</span><span class="w"> </span><span class="nv">bash</span>
+#<span class="w"> </span><span class="nv">in</span><span class="w"> </span><span class="nv">docker</span>
+<span class="nv">python</span><span class="w"> </span><span class="nv">manage</span>.<span class="nv">py</span><span class="w"> </span><span class="nv">migrate</span><span class="w"> </span>
 </code></pre></div>
 
 <p>How to get the current version with source code:</p>
@@ -557,6 +599,69 @@ if we haven't written notes for it.</p>
 </code></pre></div>
 
 <p>The first line of output is our latest version of code.</p>
+<h1 id="v2115-v2116">v2.1.15 -&gt; v2.1.16<a class="headerlink" href="#v2115-v2116" title="Permanent link">&para;</a></h1>
+<p>v2.1.15 and earlier have security issues that let anyone, without signing in,
+see data they should not:</p>
+<ul>
+<li>A public board showed its first pin as the cover even if that pin was
+  private, with the pin's description, links and image URLs. This also
+  happened when someone added your public pin to their own public board and
+  you made the pin private later. Thanks to nsqk6
+  (<a href="https://github.com/nsqk6">https://github.com/nsqk6</a>) for reporting it.</li>
+<li>The API returned the email address of every user who submitted a pin or a
+  board, and of any user looked up by name on the profile page. Avatars still
+  use Gravatar, so the <code>gravatar</code> field (the MD5 hash of the email) stays
+  public; it can confirm a guessed email address.</li>
+<li>Listing the pins of a board by its ID worked for private boards too, showing
+  which public pins they hold.</li>
+</ul>
+<p>Since v2.1.16 board covers skip pins the viewer may not see, a user's email is
+only returned to the user themselves (<code>null</code> for everyone else), and the pins
+of a private board are only listed for its owner. Board owners can now remove
+pins that became private from their boards.</p>
+<p>Image files are still served to anyone who has their URL, so the URLs of
+private pins that were exposed before the upgrade still work. If that matters
+to you, delete those pins: deleting a pin deletes its image files when no other
+pin uses them.</p>
+<p>There is no database migration.</p>
+<h1 id="v2114-v2115">v2.1.14 -&gt; v2.1.15<a class="headerlink" href="#v2114-v2115" title="Permanent link">&para;</a></h1>
+<p>v2.1.14 and earlier have a security issue (SSRF): creating a pin from a URL
+made the server download any URL, so any signed-in user (by default anyone can
+sign up) could make the server request <code>localhost</code>, hosts on its private
+network or cloud metadata services, find out which of them answer, and save
+any image they serve as a pin. Thanks to Buse Berren ÜNAL for reporting it.</p>
+<p>Since v2.1.15 the server only downloads pin images from public addresses, and
+checks every redirect. Pins from public image URLs, including ones that
+redirect to a CDN, work as before; existing pins are not changed.</p>
+<p>If you create pins from images on your own network (for example a NAS at
+<code>192.168.1.20</code>), allow that network in your <code>local_settings.py</code>
+(Docker: <code>/data/local_settings.py</code>) and restart Pinry:</p>
+<div class="codehilite"><pre><span></span><code>IMAGE_FETCH_ALLOWED_NETWORKS = ["192.168.1.0/24"]
+</code></pre></div>
+
+<p>Only allow networks you trust every user of your instance to reach. Refused
+URLs answer "Cannot fetch image from this URL."; the server log says why.</p>
+<p>Downloads are now limited to 20 seconds (<code>IMAGE_FETCH_TIMEOUT</code>) and 50 MB
+(<code>IMAGE_FETCH_MAX_BYTES</code>).</p>
+<p>If you set <code>HTTP_PROXY</code>/<code>HTTPS_PROXY</code> for Pinry, Pinry now resolves image
+host names itself before using the proxy, so it needs working DNS. The check
+applies to the address Pinry resolves, not to what the proxy connects to; make
+sure the proxy itself cannot reach internal hosts.</p>
+<p>Public addresses are always allowed, including the server's own public IPv4 or
+IPv6 address. Do not rely on Pinry to protect services that listen on those
+addresses; firewall them from the server itself or bind them to <code>localhost</code>.</p>
+<p>There is no database migration. If you cannot upgrade yet, set
+<code>ALLOW_NEW_REGISTRATIONS = False</code> so only users you trust can create pins.</p>
+<h1 id="v2113-v2114">v2.1.13 -&gt; v2.1.14<a class="headerlink" href="#v2113-v2114" title="Permanent link">&para;</a></h1>
+<p>v2.1.13 and earlier have security issues: a user could create a pin from
+another user's image by its ID, which made it possible to publish the image of
+someone else's private pin, or to delete someone else's pin by deleting their
+own pin that shared the image.</p>
+<p>v2.1.14 adds a database migration. The docker image now applies migrations on
+every start. If you run Pinry without docker, run it after upgrading:</p>
+<div class="codehilite"><pre><span></span><code>python manage.py migrate
+</code></pre></div>
+
 <h1 id="v216-v217">v2.1.6 -&gt; v2.1.7<a class="headerlink" href="#v216-v217" title="Permanent link">&para;</a></h1>
 <p>v2.1.6 has a security issue which may cause unauthorized token-read.
 If you upgrade your instance from v2.1.6 to v2.1.7, you could go into 

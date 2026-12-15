@@ -484,12 +484,12 @@ or you could simply pull the image from DockerHub's registry via</p>
 </code></pre></div>
 
 <p>Then use the command line like:</p>
-<div class="codehilite"><pre><span></span><code><span class="c1"># this should be an abs-path not relative path like &quot;.&quot;</span><span class="w"></span>
-<span class="k">export</span><span class="w"> </span><span class="n">DATA_PATH</span><span class="o">=/</span><span class="nb">abs</span><span class="o">/</span><span class="n">path</span><span class="o">/</span><span class="n">to</span><span class="o">/</span><span class="n">your</span><span class="o">/</span><span class="n">data</span><span class="o">/</span><span class="n">directory</span><span class="w"></span>
+<div class="codehilite"><pre><span></span><code><span class="c1"># this should be an abs-path not relative path like "."</span>
+<span class="k">export</span><span class="w"> </span><span class="n">DATA_PATH</span><span class="o">=/</span><span class="nb">abs</span><span class="o">/</span><span class="n">path</span><span class="o">/</span><span class="n">to</span><span class="o">/</span><span class="n">your</span><span class="o">/</span><span class="n">data</span><span class="o">/</span><span class="n">directory</span>
 
-<span class="n">sudo</span><span class="w"> </span><span class="n">docker</span><span class="w"> </span><span class="n">run</span><span class="w"> </span><span class="o">-</span><span class="n">d</span><span class="o">=</span><span class="bp">true</span><span class="w"> </span><span class="o">-</span><span class="n">p</span><span class="o">=</span><span class="mi">80</span><span class="p">:</span><span class="mi">80</span><span class="w"> </span>\<span class="w"></span>
-<span class="w">    </span><span class="o">-</span><span class="n">v</span><span class="o">=$</span><span class="p">{</span><span class="n">DATA_PATH</span><span class="p">}:</span><span class="o">/</span><span class="n">data</span><span class="w"> </span>\<span class="w"></span>
-<span class="w">    </span><span class="n">getpinry</span><span class="o">/</span><span class="n">pinry</span><span class="w"></span>
+<span class="n">sudo</span><span class="w"> </span><span class="n">docker</span><span class="w"> </span><span class="n">run</span><span class="w"> </span><span class="o">-</span><span class="n">d</span><span class="o">=</span><span class="bp">true</span><span class="w"> </span><span class="o">-</span><span class="n">p</span><span class="o">=</span><span class="mi">80</span><span class="p">:</span><span class="mi">80</span><span class="w"> </span>\
+<span class="w">    </span><span class="o">-</span><span class="n">v</span><span class="o">=$</span><span class="p">{</span><span class="n">DATA_PATH</span><span class="p">}:</span><span class="o">/</span><span class="n">data</span><span class="w"> </span>\
+<span class="w">    </span><span class="n">getpinry</span><span class="o">/</span><span class="n">pinry</span>
 </code></pre></div>
 
 <h1 id="build-docker-from-source">Build Docker from Source<a class="headerlink" href="#build-docker-from-source" title="Permanent link">&para;</a></h1>
@@ -500,10 +500,10 @@ cd pinry/docker
 </code></pre></div>
 
 <p>Now you can start your container by command like this</p>
-<div class="codehilite"><pre><span></span><code># <span class="nv">this</span> <span class="nv">is</span> <span class="nv">where</span> <span class="nv">your</span> <span class="nv">database</span>, <span class="nv">local_settings</span> <span class="nv">and</span> <span class="nv">pins</span> <span class="nv">located</span>
-<span class="nv">mkdir</span> <span class="nv">data</span>
-# <span class="nv">use</span> <span class="nv">absolute</span> <span class="nv">path</span> <span class="k">for</span> <span class="nv">docker</span> <span class="nv">to</span> <span class="nv">avoid</span> <span class="nv">using</span> <span class="nv">default</span> <span class="nv">data</span><span class="o">-</span><span class="nv">volume</span> <span class="ss">(</span><span class="nv">we</span> <span class="nv">use</span> <span class="nv">directory</span> <span class="nv">instead</span><span class="ss">)</span>
-.<span class="o">/</span><span class="nv">start_docker</span>.<span class="nv">sh</span> `<span class="nv">readlink</span> <span class="o">-</span><span class="nv">f</span> <span class="nv">data</span>`
+<div class="codehilite"><pre><span></span><code><span class="gh">#</span> this is where your database, local_settings and pins located
+mkdir data
+<span class="gh">#</span> use absolute path for docker to avoid using default data-volume (we use directory instead)
+./start_docker.sh <span class="sb">`readlink -f data`</span>
 </code></pre></div>
 
 <p>Also, if you want to use a "named volume" instead, you can do this:</p>

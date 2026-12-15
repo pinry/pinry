@@ -480,19 +480,19 @@
 <p><img alt="token-accessing" src="../imgs/screenshots/token-access.png" /></p>
 <h1 id="access-api-via-token">Access API via Token<a class="headerlink" href="#access-api-via-token" title="Permanent link">&para;</a></h1>
 <p>Here is an example for curl to access <code>user-profile</code> API:</p>
-<div class="codehilite"><pre><span></span><code>curl -X GET http://192.168.1.101:8080/api/v2/profile/users/ -H &#39;Authorization: Token fa3b0ed2b8a87c81323688c288642288c9570aca&#39;
+<div class="codehilite"><pre><span></span><code>curl -X GET http://192.168.1.101:8080/api/v2/profile/users/ -H 'Authorization: Token fa3b0ed2b8a87c81323688c288642288c9570aca'
 </code></pre></div>
 
 <p>You will get response like this:</p>
-<div class="codehilite"><pre><span></span><code><span class="o">[</span><span class="n"></span>
+<div class="codehilite"><pre><span></span><code><span class="o">[</span>
 <span class="n">    {</span>
-<span class="n">    &quot;username&quot;: &quot;winkidney&quot;,</span>
-<span class="n">    &quot;token&quot;: &quot;fa3b0ed2b8a87c81323688c288642288c9570aca&quot;,</span>
-<span class="n">    &quot;email&quot;: &quot;winkidney@gmail.com&quot;,</span>
-<span class="n">    &quot;gravatar&quot;: &quot;0d7161ac663cdb21108502cd4051149c&quot;,</span>
-<span class="n">    &quot;resource_link&quot;: &quot;http://localhost:8000/api/v2/profile/users/1/&quot;</span>
+<span class="n">    "username": "winkidney",</span>
+<span class="n">    "token": "fa3b0ed2b8a87c81323688c288642288c9570aca",</span>
+<span class="n">    "email": "winkidney@gmail.com",</span>
+<span class="n">    "gravatar": "0d7161ac663cdb21108502cd4051149c",</span>
+<span class="n">    "resource_link": "http://localhost:8000/api/v2/profile/users/1/"</span>
 <span class="n">    }</span>
-<span class="o">]</span><span class="w"></span>
+<span class="o">]</span>
 </code></pre></div>
 
 <h1 id="api-reference">API reference<a class="headerlink" href="#api-reference" title="Permanent link">&para;</a></h1>

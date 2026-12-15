@@ -479,20 +479,20 @@
 The plugin loader will call the <code>Plugin</code> target only once and use the plugin
 instance after specified events triggered just like the way django-middleware works.</p>
 <p>You could create a plugin as python-package with content below:</p>
-<div class="codehilite"><pre><span></span><code><span class="kn">from</span> <span class="nn">core.models</span> <span class="kn">import</span> <span class="n">Image</span>
-<span class="kn">from</span> <span class="nn">django_images.models</span> <span class="kn">import</span> <span class="n">Thumbnail</span>
+<div class="codehilite"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">core.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Image</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">django_images.models</span><span class="w"> </span><span class="kn">import</span> <span class="n">Thumbnail</span>
 
 
-<span class="k">class</span> <span class="nc">Plugin</span><span class="p">:</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">Plugin</span><span class="p">:</span>
 
-    <span class="k">def</span> <span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
         <span class="c1"># do something you want, just be called only once</span>
         <span class="k">pass</span>
 
-    <span class="k">def</span> <span class="nf">process_image_pre_creation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">django_settings</span><span class="p">,</span> <span class="n">image_instance</span><span class="p">:</span> <span class="n">Image</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">process_image_pre_creation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">django_settings</span><span class="p">,</span> <span class="n">image_instance</span><span class="p">:</span> <span class="n">Image</span><span class="p">):</span>
         <span class="k">pass</span>
 
-    <span class="k">def</span> <span class="nf">process_thumbnail_pre_creation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">django_settings</span><span class="p">,</span> <span class="n">thumbnail_instance</span><span class="p">:</span> <span class="n">Thumbnail</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">process_thumbnail_pre_creation</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">django_settings</span><span class="p">,</span> <span class="n">thumbnail_instance</span><span class="p">:</span> <span class="n">Thumbnail</span><span class="p">):</span>
         <span class="k">pass</span>
 </code></pre></div>
 
@@ -501,7 +501,7 @@ before they actually be saved (for example, add water-mark to them).</p>
 <p>You could access example plugin via <code>pinry_plugins/batteries/plugin_example.py</code>.</p>
 <p>After all, enable the plugin in local_settings.py:</p>
 <div class="codehilite"><pre><span></span><code>ENABLED_PLUGINS = [
-    &#39;pinry_plugins.batteries.plugin_example.Plugin&#39;,
+    'pinry_plugins.batteries.plugin_example.Plugin',
 ]
 </code></pre></div>
 
@@ -513,7 +513,7 @@ before they actually be saved (for example, add water-mark to them).</p>
 <p>You could just copy it to directory <code>pinry_plugins/batteries</code>.</p>
 <p>Now add config to local_settings.py</p>
 <div class="codehilite"><pre><span></span><code>ENABLED_PLUGINS = [
-    &#39;pinry_plugins.batteries.hello.Plugin&#39;,
+    'pinry_plugins.batteries.hello.Plugin',
 ]
 </code></pre></div>
 
