@@ -34,6 +34,17 @@ class PinViewSet(viewsets.ModelViewSet):
     def get_queryset(self):
         query = Pin.objects.all()
         request = self.request
+        # "pins__id" lists the pins of a board, so it must not reveal the
+        # content of a board the user may not see.
+        board_id = request.query_params.get("pins__id")
+        if board_id:
+            try:
+                board_id = int(board_id)
+            except ValueError:
+                return Pin.objects.none()
+            boards = filter_private_board(request, Board.objects.filter(pk=board_id))
+            if not boards.exists():
+                return Pin.objects.none()
         return filter_private_pin(request, query)
 
 
