@@ -21,6 +21,47 @@ git tag
 The first line of output is our latest version of code.
 
 
+# v2.1.16 -> v2.1.17
+v2.1.16 and earlier have stored cross-site scripting (XSS) issues: a signed-in
+user (by default anyone can sign up) could make JavaScript run in the browser
+of anyone who viewed their pin, including unauthenticated visitors of the
+public home feed. That script runs as the viewer and can read their API token,
+so it could take over accounts, including admins'. Upgrading is recommended.
+
+- A pin description turned URLs into links in a way that did not escape double
+  quotes, so a crafted description could break out of the link and add its own
+  attributes (such as an event handler) to the page. Descriptions are now
+  escaped fully and links are built so a description can no longer break out.
+  Thanks to Batorshikh Gombojav ([@orshih6](https://github.com/orshih6)),
+  Efe Çam ([@the-arma-of-owl](https://github.com/the-arma-of-owl)),
+  Nuryudi ([@bakayaroww](https://github.com/bakayaroww)),
+  Wang ([@arwangpopularr](https://github.com/arwangpopularr)) and
+  F1Security Team HLML ([@HLMLSAMDO](https://github.com/HLMLSAMDO)) for
+  reporting it.
+- Creating a pin from a URL kept the file extension from that URL, so a file
+  that is both a valid image and valid HTML (a polyglot) hosted at a `.html`
+  URL was stored as `.html` and served as a web page. The stored extension now
+  comes from the image's real format, never from the URL, and the bundled
+  nginx serves `/media` with `X-Content-Type-Options: nosniff` and a
+  sandboxing `Content-Security-Policy` so a stray file cannot run script.
+  Thanks to Efe Çam ([@the-arma-of-owl](https://github.com/the-arma-of-owl)),
+  Nuryudi ([@bakayaroww](https://github.com/bakayaroww)) and
+  F1Security Team HLML ([@HLMLSAMDO](https://github.com/HLMLSAMDO)).
+- A pin's source (`referer`) and image URL (`url`) fields accepted
+  `javascript:` and other non-web links, which ran when the link was clicked.
+  Only `http` and `https` links are accepted now, and the interface ignores any
+  other scheme when it renders a link. Thanks to
+  Nuryudi ([@bakayaroww](https://github.com/bakayaroww)).
+
+The unauthenticated email disclosure that was fixed in v2.1.16 was reported by
+Hiếu Nguyễn ([@hieuPenguinnn](https://github.com/hieuPenguinnn)) and
+Efe Çam ([@the-arma-of-owl](https://github.com/the-arma-of-owl)); thank you.
+
+There is no database migration. Source installs should rebuild the frontend.
+Files uploaded before this release keep their stored names; if an image was
+saved with an HTML-ish extension before upgrading and you want it renamed,
+delete and re-create that pin.
+
 # v2.1.15 -> v2.1.16
 v2.1.15 and earlier have security issues that let anyone, without signing in,
 see data they should not:
