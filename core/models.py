@@ -1,3 +1,6 @@
+import os
+import re
+
 import PIL.Image
 
 from io import BytesIO
@@ -15,17 +18,46 @@ from users.models import User
 
 
 class ImageManager(models.Manager):
-    @staticmethod
-    def _is_valid_image(fp):
+    # Extension used to store each image format, keyed by the name Pillow
+    # reports in Image.format. The stored extension must be derived from the
+    # decoded content, never from the URL: a file that is a valid image *and*
+    # valid HTML (a polyglot) hosted at a ".html" URL would otherwise be saved
+    # as ".html" and served by nginx as text/html, giving stored XSS.
+    _FORMAT_EXTENSION = {
+        'JPEG': '.jpg',
+        'PNG': '.png',
+        'GIF': '.gif',
+        'WEBP': '.webp',
+        'BMP': '.bmp',
+        'TIFF': '.tiff',
+        'ICO': '.ico',
+    }
+
+    @classmethod
+    def _detect_image_extension(cls, fp):
+        """Return a safe '.ext' for the decoded image, or None if not one."""
         fp.seek(0)
         try:
-            PIL.Image.open(fp)
+            with PIL.Image.open(fp) as img:
+                image_format = img.format
         except PIL.UnidentifiedImageError:
             fp.seek(0)
-            return False
-        else:
-            fp.seek(0)
-            return True
+            return None
+        fp.seek(0)
+        if not image_format:
+            return None
+        ext = cls._FORMAT_EXTENSION.get(image_format)
+        if ext is None:
+            extensions = sorted(
+                e for e, fmt in PIL.Image.registered_extensions().items()
+                if fmt == image_format
+            )
+            ext = extensions[0] if extensions else '.' + image_format.lower()
+        # The format name comes from Pillow, not from user input, but keep a
+        # hard guard so only a plain alphanumeric suffix can ever be stored.
+        if not re.fullmatch(r'\.[a-z0-9]+', ext):
+            return None
+        return ext
 
     # FIXME: Move this into an asynchronous task
     def create_for_url(self, url, referer=None, owner=None):
@@ -33,8 +65,13 @@ class ImageManager(models.Manager):
         buf = BytesIO()
         # Raises core.fetch.ImageFetchError if the URL is not allowed
         buf.write(fetch_image(url, referer))
-        if not self._is_valid_image(buf):
+        ext = self._detect_image_extension(buf)
+        if ext is None:
             return None
+        # Replace any extension taken from the URL with one that matches the
+        # decoded image format (see _FORMAT_EXTENSION above).
+        base = os.path.splitext(file_name)[0] or 'image'
+        file_name = base + ext
         obj = InMemoryUploadedFile(buf, 'image', file_name,
                                    None, buf.tell(), None)
         # create the image and its thumbnails in one transaction, removing

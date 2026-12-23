@@ -9,8 +9,10 @@ server {
 
     client_max_body_size 50M;
     add_header X-Frame-Options sameorigin always;
+    # Do not let the browser second-guess a response's declared type.
+    add_header X-Content-Type-Options nosniff always;
 
-    
+
     location /static {
         alias /data/static;
         expires max;
@@ -20,6 +22,12 @@ server {
         alias /data/static/media;
         expires max;
         access_log off;
+        # Defence in depth for user-uploaded files: even if a file is served
+        # with an HTML-ish type, sandbox it so it cannot run script, steal the
+        # session or be framed. Images loaded via <img> are unaffected.
+        add_header X-Frame-Options sameorigin always;
+        add_header X-Content-Type-Options nosniff always;
+        add_header Content-Security-Policy "default-src 'none'; sandbox" always;
     }
 
     location /api {

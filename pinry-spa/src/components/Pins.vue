@@ -58,7 +58,7 @@
                             </span>
                           </template>
                         </template>
-                        <span v-if="item.referer">• <a :href="item.referer" target="_blank">{{ $t("sourceLink") }}</a></span>
+                        <span v-if="item.referer">• <a :href="safeUrl(item.referer)" target="_blank" rel="noopener noreferrer nofollow">{{ $t("sourceLink") }}</a></span>
                       </span>
                     </div>
                     <div class="is-clearfix"></div>
@@ -85,6 +85,7 @@ import scroll from './utils/scroll';
 import bus from './utils/bus';
 import EditorUI from './editors/PinEditorUI.vue';
 import niceLinks from './utils/niceLinks';
+import safeUrl from './utils/safeUrl';
 
 function createImageItem(pin) {
   const image = {};
@@ -289,6 +290,7 @@ export default {
       );
     },
     niceLinks,
+    safeUrl,
   },
   created() {
     bus.bus.$on(bus.events.refreshPin, this.reset);

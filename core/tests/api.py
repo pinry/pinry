@@ -314,6 +314,69 @@ class PinTests(APITestCase):
     def tearDown(self):
         _teardown_models()
 
+    @mock.patch('core.models.fetch_image', mock_fetch_image)
+    def test_pin_from_url_stores_extension_from_image_not_url(self):
+        # A valid image fetched from a ".html" URL must be stored with an
+        # extension that matches the decoded image, never ".html" (which nginx
+        # would serve as text/html, giving stored XSS via an image/HTML
+        # polyglot).
+        url = 'http://testserver.com/mocked/evil.html'
+        post_data = {'url': url, 'referer': 'http://testserver.com/'}
+        response = self.client.post(
+            reverse("pin-list"), data=post_data, format="json",
+        )
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.json()
+        )
+        pin = Pin.objects.get(url=url)
+        self.assertTrue(
+            pin.image.image.name.endswith('.png'), pin.image.image.name
+        )
+        self.assertFalse(pin.image.image.name.endswith('.html'))
+
+    def test_reject_javascript_referer(self):
+        image = create_image()
+        response = self.client.post(
+            reverse("pin-list"),
+            data={
+                'image_by_id': image.pk,
+                'referer': 'javascript:alert(document.domain)',
+            },
+            format="json",
+        )
+        self.assertEqual(
+            response.status_code, status.HTTP_400_BAD_REQUEST, response.json()
+        )
+        self.assertIn('referer', response.json())
+        self.assertFalse(Pin.objects.exists())
+
+    def test_reject_javascript_url(self):
+        response = self.client.post(
+            reverse("pin-list"),
+            data={'url': 'javascript:alert(document.domain)'},
+            format="json",
+        )
+        self.assertEqual(
+            response.status_code, status.HTTP_400_BAD_REQUEST, response.json()
+        )
+        self.assertIn('url', response.json())
+        self.assertFalse(Pin.objects.exists())
+
+    def test_allow_http_referer(self):
+        image = create_image()
+        create_pin(self.user, image=image, tags=[])
+        response = self.client.post(
+            reverse("pin-list"),
+            data={
+                'image_by_id': image.pk,
+                'referer': 'https://example.com/source',
+            },
+            format="json",
+        )
+        self.assertEqual(
+            response.status_code, status.HTTP_201_CREATED, response.json()
+        )
+
     @mock.patch('core.models.fetch_image', mock_fetch_image_with_non_image_content)
     def test_should_not_create_pin_if_url_content_invalid(self):
         url = 'http://testserver.com/mocked/logo-01.png'
@@ -341,10 +404,11 @@ class PinTests(APITestCase):
 
     def test_should_not_fetch_internal_url(self):
         create_url = reverse("pin-list")
+        # Internal http(s) hosts pass the scheme check and are refused by the
+        # fetch guard, with one opaque message that does not reveal the host.
         for url in (
             'http://127.0.0.1:1/logo.png',
             'http://169.254.169.254/latest/meta-data/',
-            'file:///etc/passwd',
         ):
             response = self.client.post(
                 create_url, data={'url': url}, format="json",
@@ -356,6 +420,14 @@ class PinTests(APITestCase):
                 response.json(),
                 {"url": "Cannot fetch image from this URL."},
             )
+        # A non-http(s) scheme is rejected before any fetch is attempted.
+        response = self.client.post(
+            create_url, data={'url': 'file:///etc/passwd'}, format="json",
+        )
+        self.assertEqual(
+            response.status_code, status.HTTP_400_BAD_REQUEST, response.json(),
+        )
+        self.assertIn('url', response.json())
         self.assertFalse(Pin.objects.exists())
 
     @mock.patch('core.models.fetch_image', mock_fetch_image)

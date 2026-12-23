@@ -1,4 +1,7 @@
 import logging
+import re
+
+from urllib.parse import urlparse
 
 from django.conf import settings
 from django.db import transaction
@@ -120,6 +123,26 @@ class PinSerializer(serializers.HyperlinkedModelSerializer):
         write_only=True,
         required=False,
     )
+
+    @staticmethod
+    def _reject_script_url(value):
+        # url and referer are rendered as link hrefs in the SPA, so a
+        # "javascript:" (or other non-web) scheme would be a stored XSS.
+        # Browsers ignore ASCII whitespace and control characters inside a
+        # URL, so strip them before reading the scheme.
+        if not value:
+            return value
+        cleaned = re.sub(r'[\x00-\x20]', '', value)
+        scheme = urlparse(cleaned).scheme.lower()
+        if scheme and scheme not in ('http', 'https'):
+            raise ValidationError("Only http and https links are allowed.")
+        return value
+
+    def validate_url(self, value):
+        return self._reject_script_url(value)
+
+    def validate_referer(self, value):
+        return self._reject_script_url(value)
 
     def create(self, validated_data):
         image_by_id = validated_data.pop("image_by_id", None)
