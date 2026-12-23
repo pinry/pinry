@@ -382,6 +382,13 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#v2116-v2117" class="md-nav__link">
+    v2.1.16 -&gt; v2.1.17
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v2115-v2116" class="md-nav__link">
     v2.1.15 -&gt; v2.1.16
   </a>
@@ -531,6 +538,13 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#v2116-v2117" class="md-nav__link">
+    v2.1.16 -&gt; v2.1.17
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#v2115-v2116" class="md-nav__link">
     v2.1.15 -&gt; v2.1.16
   </a>
@@ -599,6 +613,45 @@ if we haven't written notes for it.</p>
 </code></pre></div>
 
 <p>The first line of output is our latest version of code.</p>
+<h1 id="v2116-v2117">v2.1.16 -&gt; v2.1.17<a class="headerlink" href="#v2116-v2117" title="Permanent link">&para;</a></h1>
+<p>v2.1.16 and earlier have stored cross-site scripting (XSS) issues: a signed-in
+user (by default anyone can sign up) could make JavaScript run in the browser
+of anyone who viewed their pin, including unauthenticated visitors of the
+public home feed. That script runs as the viewer and can read their API token,
+so it could take over accounts, including admins'. Upgrading is recommended.</p>
+<ul>
+<li>A pin description turned URLs into links in a way that did not escape double
+  quotes, so a crafted description could break out of the link and add its own
+  attributes (such as an event handler) to the page. Descriptions are now
+  escaped fully and links are built so a description can no longer break out.
+  Thanks to Batorshikh Gombojav (<a href="https://github.com/orshih6">@orshih6</a>),
+  Efe Çam (<a href="https://github.com/the-arma-of-owl">@the-arma-of-owl</a>),
+  Nuryudi (<a href="https://github.com/bakayaroww">@bakayaroww</a>),
+  Wang (<a href="https://github.com/arwangpopularr">@arwangpopularr</a>) and
+  F1Security Team HLML (<a href="https://github.com/HLMLSAMDO">@HLMLSAMDO</a>) for
+  reporting it.</li>
+<li>Creating a pin from a URL kept the file extension from that URL, so a file
+  that is both a valid image and valid HTML (a polyglot) hosted at a <code>.html</code>
+  URL was stored as <code>.html</code> and served as a web page. The stored extension now
+  comes from the image's real format, never from the URL, and the bundled
+  nginx serves <code>/media</code> with <code>X-Content-Type-Options: nosniff</code> and a
+  sandboxing <code>Content-Security-Policy</code> so a stray file cannot run script.
+  Thanks to Efe Çam (<a href="https://github.com/the-arma-of-owl">@the-arma-of-owl</a>),
+  Nuryudi (<a href="https://github.com/bakayaroww">@bakayaroww</a>) and
+  F1Security Team HLML (<a href="https://github.com/HLMLSAMDO">@HLMLSAMDO</a>).</li>
+<li>A pin's source (<code>referer</code>) and image URL (<code>url</code>) fields accepted
+  <code>javascript:</code> and other non-web links, which ran when the link was clicked.
+  Only <code>http</code> and <code>https</code> links are accepted now, and the interface ignores any
+  other scheme when it renders a link. Thanks to
+  Nuryudi (<a href="https://github.com/bakayaroww">@bakayaroww</a>).</li>
+</ul>
+<p>The unauthenticated email disclosure that was fixed in v2.1.16 was reported by
+Hiếu Nguyễn (<a href="https://github.com/hieuPenguinnn">@hieuPenguinnn</a>) and
+Efe Çam (<a href="https://github.com/the-arma-of-owl">@the-arma-of-owl</a>); thank you.</p>
+<p>There is no database migration. Source installs should rebuild the frontend.
+Files uploaded before this release keep their stored names; if an image was
+saved with an HTML-ish extension before upgrading and you want it renamed,
+delete and re-create that pin.</p>
 <h1 id="v2115-v2116">v2.1.15 -&gt; v2.1.16<a class="headerlink" href="#v2115-v2116" title="Permanent link">&para;</a></h1>
 <p>v2.1.15 and earlier have security issues that let anyone, without signing in,
 see data they should not:</p>
