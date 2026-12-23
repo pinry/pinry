@@ -21,6 +21,19 @@ git tag
 The first line of output is our latest version of code.
 
 
+# v2.1.17 -> v2.2.0
+This release upgrades the underlying stack: Django 2.2 (end-of-life) to Django
+5.2 LTS, Pillow 9 to 11, Django REST Framework to 3.18, and the runtime to
+Python 3.10–3.12 (the Docker image now runs Python 3.12 on Debian bookworm).
+
+If you use the Docker image there is no extra action to take. If you run from
+source, recreate your virtualenv on Python 3.10+ and reinstall dependencies
+(`pip install -r requirements.txt`), then run `python manage.py migrate`.
+
+The API documentation now uses drf-spectacular. The interactive docs stay at
+`/api/v2/docs/`, and the raw OpenAPI schema is served at `/api/v2/schema/`.
+
+
 # v2.1.16 -> v2.1.17
 v2.1.16 and earlier have stored cross-site scripting (XSS) issues: a signed-in
 user (by default anyone can sign up) could make JavaScript run in the browser
