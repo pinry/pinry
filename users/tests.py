@@ -1,4 +1,4 @@
-from django.test import TestCase
+from django.test import Client, TestCase
 from django.test.utils import override_settings
 
 import mock
@@ -125,3 +125,33 @@ class UserEmailVisibilityTest(TestCase):
 
         response = self.client.get(drf_reverse('users:user-list'))
         self.assertEqual(response.data[0]['email'], 'jdoe@example.com')
+
+
+class LoginOriginTest(TestCase):
+    """Browsers send Origin on login; Django compares it with scheme and host."""
+
+    def setUp(self):
+        User.objects.create_user(username='jdoe', password='password')
+
+    def _login(self, host, origin, **headers):
+        client = Client(enforce_csrf_checks=True, HTTP_HOST=host, **headers)
+        client.get(reverse('users:user-list'))
+        return client.post(
+            reverse('users:login'),
+            data={'username': 'jdoe', 'password': 'password'},
+            content_type='application/json',
+            HTTP_ORIGIN=origin,
+            HTTP_X_CSRFTOKEN=client.cookies['csrftoken'].value,
+        ).status_code
+
+    def test_plain_http_with_port(self):
+        self.assertEqual(self._login('localhost:8080', 'http://localhost:8080'), 200)
+
+    def test_https_proxy(self):
+        status = self._login(
+            'pinry.example', 'https://pinry.example', HTTP_X_FORWARDED_PROTO='https',
+        )
+        self.assertEqual(status, 200)
+
+    def test_foreign_origin_is_rejected(self):
+        self.assertEqual(self._login('pinry.example', 'http://evil.example'), 403)

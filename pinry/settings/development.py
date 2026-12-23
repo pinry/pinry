@@ -10,6 +10,9 @@ DEBUG = True
 # SECURITY WARNING: use your actual domain name in production!
 ALLOWED_HOSTS = ['*']
 
+# The dev server of pinry-spa rewrites the Host header but not Origin
+CSRF_TRUSTED_ORIGINS = ['http://localhost:8080', 'http://127.0.0.1:8080']
+
 # Database
 # https://docs.djangoproject.com/en/1.10/ref/settings/#databases
 

@@ -17,6 +17,10 @@ TEMPLATE_DEBUG = DEBUG
 # SECURITY WARNING: use your actual domain name in production!
 ALLOWED_HOSTS = ['*']
 
+# Only needed if login fails with "403 Forbidden" behind an HTTPS proxy that
+# does not send the X-Forwarded-Proto header: list the public address of Pinry.
+# CSRF_TRUSTED_ORIGINS = ["https://pinry.example.com"]
+
 # Database
 # https://docs.djangoproject.com/en/1.10/ref/settings/#databases
 
