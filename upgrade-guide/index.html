@@ -382,8 +382,8 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#v2117-v220" class="md-nav__link">
-    v2.1.17 -&gt; v2.2.0
+  <a href="#v2117-v221" class="md-nav__link">
+    v2.1.17 -&gt; v2.2.1
   </a>
   
 </li>
@@ -545,8 +545,8 @@
 </li>
       
         <li class="md-nav__item">
-  <a href="#v2117-v220" class="md-nav__link">
-    v2.1.17 -&gt; v2.2.0
+  <a href="#v2117-v221" class="md-nav__link">
+    v2.1.17 -&gt; v2.2.1
   </a>
   
 </li>
@@ -627,13 +627,28 @@ if we haven't written notes for it.</p>
 </code></pre></div>
 
 <p>The first line of output is our latest version of code.</p>
-<h1 id="v2117-v220">v2.1.17 -&gt; v2.2.0<a class="headerlink" href="#v2117-v220" title="Permanent link">&para;</a></h1>
+<h1 id="v2117-v221">v2.1.17 -&gt; v2.2.1<a class="headerlink" href="#v2117-v221" title="Permanent link">&para;</a></h1>
+<p>v2.2.0 was only tagged and has no Docker image. Do not use it: filtering pins
+by user, tag or board does not work, and login fails behind HTTPS proxies.</p>
 <p>This release upgrades the underlying stack: Django 2.2 (end-of-life) to Django
 5.2 LTS, Pillow 9 to 11, Django REST Framework to 3.18, and the runtime to
-Python 3.10–3.12 (the Docker image now runs Python 3.12 on Debian bookworm).</p>
-<p>If you use the Docker image there is no extra action to take. If you run from
-source, recreate your virtualenv on Python 3.10+ and reinstall dependencies
-(<code>pip install -r requirements.txt</code>), then run <code>python manage.py migrate</code>.</p>
+Python 3.10+ (the Docker image now runs Python 3.12 on Debian bookworm).
+Back up your data directory first: the database is migrated on start.</p>
+<p>Check these before you upgrade:</p>
+<ul>
+<li><strong>HTTPS reverse proxy</strong>: login and posting now require that Pinry knows its
+  public address. Your proxy should pass the original host and scheme, for
+  nginx: <code>proxy_set_header Host $http_host;</code> and
+  <code>proxy_set_header X-Forwarded-Proto $scheme;</code>. If you cannot change the proxy
+  and get <code>403 Forbidden</code>, add
+  <code>CSRF_TRUSTED_ORIGINS = ["https://your-pinry-domain"]</code> to <code>local_settings.py</code>.</li>
+<li><strong>External database</strong>: Django 5.2 needs PostgreSQL 14+, MySQL 8.0.11+ or
+  MariaDB 10.5+.</li>
+<li><strong>Oracle</strong>: the image ships <code>oracledb</code> instead of <code>cx-Oracle</code>.</li>
+</ul>
+<p>If you run from source, recreate your virtualenv on Python 3.10+, reinstall
+dependencies (<code>pip install -r requirements.txt</code>), then run
+<code>python manage.py migrate</code>.</p>
 <p>The API documentation now uses drf-spectacular. The interactive docs stay at
 <code>/api/v2/docs/</code>, and the raw OpenAPI schema is served at <code>/api/v2/schema/</code>.</p>
 <h1 id="v2116-v2117">v2.1.16 -&gt; v2.1.17<a class="headerlink" href="#v2116-v2117" title="Permanent link">&para;</a></h1>
