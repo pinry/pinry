@@ -21,14 +21,30 @@ git tag
 The first line of output is our latest version of code.
 
 
-# v2.1.17 -> v2.2.0
+# v2.1.17 -> v2.2.1
+v2.2.0 was only tagged and has no Docker image. Do not use it: filtering pins
+by user, tag or board does not work, and login fails behind HTTPS proxies.
+
 This release upgrades the underlying stack: Django 2.2 (end-of-life) to Django
 5.2 LTS, Pillow 9 to 11, Django REST Framework to 3.18, and the runtime to
-Python 3.10–3.12 (the Docker image now runs Python 3.12 on Debian bookworm).
+Python 3.10+ (the Docker image now runs Python 3.12 on Debian bookworm).
+Back up your data directory first: the database is migrated on start.
 
-If you use the Docker image there is no extra action to take. If you run from
-source, recreate your virtualenv on Python 3.10+ and reinstall dependencies
-(`pip install -r requirements.txt`), then run `python manage.py migrate`.
+Check these before you upgrade:
+
++ **HTTPS reverse proxy**: login and posting now require that Pinry knows its
+  public address. Your proxy should pass the original host and scheme, for
+  nginx: `proxy_set_header Host $http_host;` and
+  `proxy_set_header X-Forwarded-Proto $scheme;`. If you cannot change the proxy
+  and get `403 Forbidden`, add
+  `CSRF_TRUSTED_ORIGINS = ["https://your-pinry-domain"]` to `local_settings.py`.
++ **External database**: Django 5.2 needs PostgreSQL 14+, MySQL 8.0.11+ or
+  MariaDB 10.5+.
++ **Oracle**: the image ships `oracledb` instead of `cx-Oracle`.
+
+If you run from source, recreate your virtualenv on Python 3.10+, reinstall
+dependencies (`pip install -r requirements.txt`), then run
+`python manage.py migrate`.
 
 The API documentation now uses drf-spectacular. The interactive docs stay at
 `/api/v2/docs/`, and the raw OpenAPI schema is served at `/api/v2/schema/`.

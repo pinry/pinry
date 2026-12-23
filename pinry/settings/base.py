@@ -105,6 +105,11 @@ USE_TZ = True
 # would add a migration for every model.
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
+# Behind an HTTPS reverse proxy Django only sees plain HTTP. Trust the proxy's
+# header, or the https:// Origin sent by browsers fails the CSRF check. Pinry
+# does not use the scheme for access control, so a forged header gains nothing.
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/1.10/howto/static-files/
 

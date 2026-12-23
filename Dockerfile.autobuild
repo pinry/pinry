@@ -31,8 +31,8 @@ RUN apt-get update \
     && apt-get -y install pkg-config gcc default-libmysqlclient-dev \
     && rm -rf /var/lib/apt/lists/*
 # Optional DB drivers baked in so DATABASES can point at MySQL or Oracle.
-# mysqlclient builds from source; oracledb is the pure-Python successor to the
-# unmaintained cx-Oracle (which has no Python 3.12 support).
+# mysqlclient builds from source; oracledb replaces the unmaintained cx-Oracle
+# (which has no Python 3.12 support).
 RUN pip --no-cache-dir install --user mysqlclient oracledb
 
 
@@ -54,6 +54,8 @@ RUN groupadd -g 2300 tmpgroup \
 RUN apt-get update \
     # Install nginx
     && apt-get -y  install nginx pwgen \
+    # Runtime library of mysqlclient, which is copied from the base stage
+    && apt-get -y install libmariadb3 \
     # Install Pillow dependencies
     && apt-get -y install libopenjp2-7 libjpeg-turbo-progs libjpeg62-turbo-dev libtiff-dev libxcb1 \
     # Needed to compile psycopg2 on arm (fallback for psycopg2-binary)
