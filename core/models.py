@@ -114,8 +114,9 @@ class Image(BaseImage):
 
 class Board(models.Model):
     class Meta:
+        # unique_together already creates an index on these columns, so the
+        # former redundant index_together (removed in Django 5.1) is dropped.
         unique_together = ("submitter", "name")
-        index_together = ("submitter", "name")
 
     submitter = models.ForeignKey(User, on_delete=models.CASCADE)
     name = models.CharField(max_length=128, blank=False, null=False)

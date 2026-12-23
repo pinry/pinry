@@ -11,7 +11,7 @@
 # -----------------------------------------------------------------------------
 
 # Build static pnpm file
-FROM node:18-bookworm as pnpm-build
+FROM node:18-bookworm AS pnpm-build
 
 WORKDIR pinry-spa
 COPY pinry-spa/package.json pinry-spa/pnpm-lock.yaml ./
@@ -23,28 +23,22 @@ RUN pnpm build
 
 
 # Required for other database options
-FROM python:3.9.12-slim-buster as base
+FROM python:3.12-slim-bookworm AS base
 ARG DEBIAN_FRONTEND=noninteractive
-# Debian buster is end-of-life; its packages are only on archive.debian.org
-RUN sed -i -e "s|deb.debian.org|archive.debian.org|g" \
-    -e "s|security.debian.org|archive.debian.org|g" /etc/apt/sources.list
 
 RUN apt-get update \
     && if [ $(dpkg --print-architecture) = "arm64" -o $(dpkg --print-architecture) = "armhf" ]; then apt-get -y install apt-utils; fi \
-    && apt-get -y install pkg-config gcc default-libmysqlclient-dev
-# Some platforms (e.g. armv7) build packages such as cx-Oracle from source;
-# their setup.py needs pkg_resources, which setuptools 81+ no longer ships.
-RUN echo "setuptools<81" > /tmp/pip-constraints.txt
-ENV PIP_CONSTRAINT=/tmp/pip-constraints.txt
-RUN pip --no-cache-dir install --user mysqlclient cx-Oracle
+    && apt-get -y install pkg-config gcc default-libmysqlclient-dev \
+    && rm -rf /var/lib/apt/lists/*
+# Optional DB drivers baked in so DATABASES can point at MySQL or Oracle.
+# mysqlclient builds from source; oracledb is the pure-Python successor to the
+# unmaintained cx-Oracle (which has no Python 3.12 support).
+RUN pip --no-cache-dir install --user mysqlclient oracledb
 
 
 # Final image
-FROM python:3.9.12-slim-buster
+FROM python:3.12-slim-bookworm
 ARG DEBIAN_FRONTEND=noninteractive
-# Debian buster is end-of-life; its packages are only on archive.debian.org
-RUN sed -i -e "s|deb.debian.org|archive.debian.org|g" \
-    -e "s|security.debian.org|archive.debian.org|g" /etc/apt/sources.list
 
 WORKDIR pinry
 RUN mkdir /data && chown -R www-data:www-data /data
@@ -61,18 +55,15 @@ RUN apt-get update \
     # Install nginx
     && apt-get -y  install nginx pwgen \
     # Install Pillow dependencies
-    && apt-get -y install libopenjp2-7 libjpeg-turbo-progs libjpeg62-turbo-dev libtiff5-dev libxcb1 \
+    && apt-get -y install libopenjp2-7 libjpeg-turbo-progs libjpeg62-turbo-dev libtiff-dev libxcb1 \
     # Needed to compile psycopg2 on arm (fallback for psycopg2-binary)
     && if [ $(dpkg --print-architecture) = "arm64" -o $(dpkg --print-architecture) = "armhf" ]; then apt-get -y install apt-utils libpq-dev gcc; fi \
     && rm -rf /var/lib/apt/lists/* \
     && apt-get autoclean
 
-# Install Pipfile requirements; see the base stage for the constraint
-RUN echo "setuptools<81" > /tmp/pip-constraints.txt
-ENV PIP_CONSTRAINT=/tmp/pip-constraints.txt
+# Install Python requirements (rcssmin ships wheels now, so no build hacks)
 COPY requirements.txt ./
-RUN pip install "rcssmin==1.0.6" --install-option="--without-c-extensions" \
-    && pip install -r requirements.txt
+RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy from previous stages
 COPY --from=pnpm-build pinry-spa/dist /pinry/pinry-spa/dist
@@ -87,6 +78,6 @@ ADD docker/nginx/sites-enabled/default /etc/nginx/sites-enabled/default
 
 # 80 is for nginx web, /data contains static files and database /start runs it.
 EXPOSE 80
-ENV DJANGO_SETTINGS_MODULE pinry.settings.docker
+ENV DJANGO_SETTINGS_MODULE=pinry.settings.docker
 VOLUME ["/data"]
 CMD    ["/pinry/docker/scripts/start.sh"]
