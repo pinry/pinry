@@ -28,11 +28,12 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update \
     && if [ $(dpkg --print-architecture) = "arm64" -o $(dpkg --print-architecture) = "armhf" ]; then apt-get -y install apt-utils; fi \
-    && apt-get -y install pkg-config gcc default-libmysqlclient-dev \
+    && apt-get -y install pkg-config gcc default-libmysqlclient-dev libffi-dev \
     && rm -rf /var/lib/apt/lists/*
 # Optional DB drivers baked in so DATABASES can point at MySQL or Oracle.
 # mysqlclient builds from source; oracledb replaces the unmaintained cx-Oracle
-# (which has no Python 3.12 support).
+# (which has no Python 3.12 support). On armv7 its dependency cffi has no wheel
+# and needs libffi-dev.
 RUN pip --no-cache-dir install --user mysqlclient oracledb
 
 
