@@ -68,9 +68,25 @@ class ImageSerializer(serializers.ModelSerializer):
     thumbnail = ThumbnailSerializer(read_only=True)
     square = ThumbnailSerializer(read_only=True)
 
+    def validate_image(self, value):
+        if Image.objects._detect_image_extension(value) is None:
+            raise ValidationError(
+                "Upload a valid image. The file you uploaded was either "
+                "not an image or a corrupted image."
+            )
+        return value
+
     def create(self, validated_data):
-        image = super(ImageSerializer, self).create(validated_data)
-        Thumbnail.objects.get_or_create_at_sizes(image, settings.IMAGE_SIZES.keys())
+        with transaction.atomic():
+            image = super(ImageSerializer, self).create(validated_data)
+            try:
+                Thumbnail.objects.get_or_create_at_sizes(
+                    image, settings.IMAGE_SIZES.keys()
+                )
+            except Exception:
+                if image.image and image.image.name:
+                    image.image.delete(save=False)
+                raise
         return image
 
 

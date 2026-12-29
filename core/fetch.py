@@ -310,6 +310,10 @@ def fetch_image(url, referer=None):
         try:
             response = _get(session, url, headers, deadline)
             with response:
+                if not (200 <= response.status_code < 300):
+                    raise ImageFetchError(
+                        'unexpected HTTP status %d' % response.status_code
+                    )
                 return _read_body(
                     response, settings.IMAGE_FETCH_MAX_BYTES, deadline,
                 )
