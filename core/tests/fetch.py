@@ -188,6 +188,18 @@ class _Handler(BaseHTTPRequestHandler):
                 self.headers.get('Accept-Encoding'),
             )).encode()
             self._send(200, body)
+        elif path == '/error-500':
+            self._send(500, b'<html>server error</html>')
+        elif path == '/not-found-image.png':
+            self._send(404, IMAGE)
+        elif path == '/not-modified':
+            self._send(304, b'')
+        elif path == '/octet-stream.png':
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/octet-stream')
+            self.send_header('Content-Length', str(len(IMAGE)))
+            self.end_headers()
+            self.wfile.write(IMAGE)
         else:
             self._send(404, b'not found')
 
@@ -252,9 +264,15 @@ class FetchImageTests(SimpleTestCase):
         self.assertEqual(referer, 'http://example.com/page')
         self.assertEqual(encoding, 'identity')
 
-    def test_non_200_body_is_returned(self):
-        # Left to the image check, as before: it answers "invalid image".
-        self.assertEqual(fetch_image(self.base + '/missing'), b'not found')
+    def test_refuses_non_2xx_status(self):
+        for path in (
+            '/missing', '/error-500', '/not-found-image.png', '/not-modified',
+        ):
+            with self.assertRaises(ImageFetchError, msg=path):
+                fetch_image(self.base + path)
+
+    def test_allows_octet_stream_content_type(self):
+        self.assertEqual(fetch_image(self.base + '/octet-stream.png'), IMAGE)
 
     def test_follows_redirects(self):
         for path in ('/relative', '/absolute', '/chain/9'):

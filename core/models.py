@@ -1,5 +1,7 @@
 import os
 import re
+import struct
+import zlib
 
 import PIL.Image
 
@@ -33,19 +35,38 @@ class ImageManager(models.Manager):
         'ICO': '.ico',
     }
 
+    _INVALID_IMAGE_ERRORS = (
+        PIL.UnidentifiedImageError,
+        PIL.Image.DecompressionBombError,
+        OSError,
+        SyntaxError,
+        ValueError,
+        TypeError,
+        EOFError,
+        IndexError,
+        struct.error,
+        zlib.error,
+    )
+
     @classmethod
     def _detect_image_extension(cls, fp):
-        """Return a safe '.ext' for the decoded image, or None if not one."""
+        """Validate decoded image bytes and return a safe '.ext', or None."""
         fp.seek(0)
         try:
             with PIL.Image.open(fp) as img:
                 image_format = img.format
-        except PIL.UnidentifiedImageError:
+                width, height = img.size
+                if not image_format or not width or not height \
+                        or width <= 0 or height <= 0:
+                    return None
+                img.verify()
             fp.seek(0)
+            with PIL.Image.open(fp) as img:
+                img.load()
+        except cls._INVALID_IMAGE_ERRORS:
             return None
-        fp.seek(0)
-        if not image_format:
-            return None
+        finally:
+            fp.seek(0)
         ext = cls._FORMAT_EXTENSION.get(image_format)
         if ext is None:
             extensions = sorted(
@@ -62,9 +83,11 @@ class ImageManager(models.Manager):
     # FIXME: Move this into an asynchronous task
     def create_for_url(self, url, referer=None, owner=None):
         file_name = url.split("/")[-1].split('#')[0].split('?')[0]
-        buf = BytesIO()
-        # Raises core.fetch.ImageFetchError if the URL is not allowed
-        buf.write(fetch_image(url, referer))
+        # Raises core.fetch.ImageFetchError if the URL cannot be fetched
+        data = fetch_image(url, referer)
+        if not data:
+            return None
+        buf = BytesIO(data)
         ext = self._detect_image_extension(buf)
         if ext is None:
             return None
@@ -72,13 +95,25 @@ class ImageManager(models.Manager):
         # decoded image format (see _FORMAT_EXTENSION above).
         base = os.path.splitext(file_name)[0] or 'image'
         file_name = base + ext
+        buf.seek(0)
         obj = InMemoryUploadedFile(buf, 'image', file_name,
-                                   None, buf.tell(), None)
+                                   None, len(data), None)
         # create the image and its thumbnails in one transaction, removing
         # a chance of getting Database into a inconsistent state when we
         # try to create thumbnails one by one later
-        image = self.create(image=obj, owner=owner)
-        Thumbnail.objects.get_or_create_at_sizes(image, settings.IMAGE_SIZES.keys())
+        try:
+            with transaction.atomic():
+                image = self.create(image=obj, owner=owner)
+                try:
+                    Thumbnail.objects.get_or_create_at_sizes(
+                        image, settings.IMAGE_SIZES.keys()
+                    )
+                except Exception:
+                    if image.image and image.image.name:
+                        image.image.delete(save=False)
+                    raise
+        except (KeyError,) + self._INVALID_IMAGE_ERRORS:
+            return None
         return image
 
 

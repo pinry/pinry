@@ -1,15 +1,28 @@
+from io import BytesIO
 import json
+import os
+import shutil
+import socket
+import struct
+import tempfile
+import zlib
 
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
 import mock
+import PIL.Image
+import requests
 from rest_framework import status
 from rest_framework.test import APITestCase
+import urllib3
 
 from taggit.models import Tag
 
 from .helpers import TEST_IMAGE_PATH, create_image, create_user, create_pin
 from core.fetch import ImageFetchError
 from core.models import Pin, Image, Board
+from django_images.models import Thumbnail
 
 
 def _teardown_models():
@@ -665,3 +678,293 @@ class PinImageOwnershipTests(APITestCase):
         self.assertFalse(Pin.objects.filter(pk=attacker_pin.pk).exists())
         self.assertTrue(Pin.objects.filter(pk=victim_pin.pk).exists())
         self.assertTrue(Image.objects.filter(pk=victim_pin.image_id).exists())
+
+
+def _make_image_bytes(fmt, size=(120, 80), mode='RGB'):
+    buf = BytesIO()
+    PIL.Image.new(mode, size, color='red').save(buf, format=fmt)
+    return buf.getvalue()
+
+
+def _make_png_ihdr_only(width, height):
+    sig = b'\x89PNG\r\n\x1a\n'
+    ihdr_data = struct.pack('>IIBBBBB', width, height, 8, 2, 0, 0, 0)
+    ihdr_crc = zlib.crc32(b'IHDR' + ihdr_data) & 0xffffffff
+    ihdr = (
+        struct.pack('>I', len(ihdr_data))
+        + b'IHDR'
+        + ihdr_data
+        + struct.pack('>I', ihdr_crc)
+    )
+    iend_crc = zlib.crc32(b'IEND') & 0xffffffff
+    iend = struct.pack('>I', 0) + b'IEND' + struct.pack('>I', iend_crc)
+    return sig + ihdr + iend
+
+
+def _make_mock_response(
+    status_code=200,
+    body=b'',
+    content_type='image/png',
+    url='http://example.com/pic.png',
+):
+    headers = {'Content-Length': str(len(body))}
+    if content_type is not None:
+        headers['Content-Type'] = content_type
+    response = requests.Response()
+    response.status_code = status_code
+    response.url = url
+    response.headers.update(headers)
+    response.raw = urllib3.HTTPResponse(
+        body=BytesIO(body),
+        headers=headers,
+        status=status_code,
+        preload_content=False,
+    )
+    return response
+
+
+def _public_addrinfo(host, port):
+    return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', port))]
+
+
+class CreateForUrlValidationTests(APITestCase):
+    """Offline tests for pinry#403: fetched response & image validation."""
+
+    def setUp(self):
+        super(CreateForUrlValidationTests, self).setUp()
+        self.media_dir = tempfile.mkdtemp(prefix='pinry-test-media-')
+        self._media_override = override_settings(MEDIA_ROOT=self.media_dir)
+        self._media_override.enable()
+        self.user = create_user("url_validator")
+        self.client.login(username=self.user.username, password='password')
+
+    def tearDown(self):
+        _teardown_models()
+        self._media_override.disable()
+        shutil.rmtree(self.media_dir, ignore_errors=True)
+
+    def _assert_no_orphans(self):
+        self.assertEqual(Pin.objects.count(), 0)
+        self.assertEqual(Image.objects.count(), 0)
+        self.assertEqual(Thumbnail.objects.count(), 0)
+        saved_files = [
+            os.path.join(root, name)
+            for root, _, files in os.walk(self.media_dir)
+            for name in files
+        ]
+        self.assertEqual(saved_files, [])
+
+    def _patch_http(self, side_effect_or_response):
+        if isinstance(side_effect_or_response, Exception) or callable(
+            side_effect_or_response
+        ):
+            get_patch = mock.patch(
+                'requests.Session.get', side_effect=side_effect_or_response,
+            )
+        else:
+            get_patch = mock.patch(
+                'requests.Session.get', return_value=side_effect_or_response,
+            )
+        resolve_patch = mock.patch(
+            'core.fetch._resolve', side_effect=_public_addrinfo,
+        )
+        return resolve_patch, get_patch
+
+    def test_non_2xx_http_status_rejected_in_create_for_url_and_api(self):
+        valid_png = _make_image_bytes('PNG')
+        cases = [
+            ('404_html', 404, b'<html><body>404 Not Found</body></html>', 'text/html'),
+            ('404_png_placeholder', 404, valid_png, 'image/png'),
+            ('500_error', 500, b'<html>Internal Server Error</html>', 'text/html'),
+            ('403_png_hotlink', 403, valid_png, 'image/png'),
+        ]
+        url = 'http://example.com/missing.png'
+        for name, code, body, content_type in cases:
+            with self.subTest(case=name):
+                resolve_p, get_p = self._patch_http(
+                    lambda *a, _c=code, _b=body, _ct=content_type, **kw: _make_mock_response(
+                        status_code=_c, body=_b, content_type=_ct, url=url,
+                    )
+                )
+                with resolve_p, get_p:
+                    with self.assertRaises(ImageFetchError):
+                        Image.objects.create_for_url(url, owner=self.user)
+                    self._assert_no_orphans()
+
+                    resp = self.client.post(
+                        reverse("pin-list"),
+                        data={'url': url},
+                        format="json",
+                    )
+                self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST, name)
+                self.assertIn('url', resp.json())
+                self._assert_no_orphans()
+
+    def test_200_non_image_and_empty_body_rejected(self):
+        cases = [
+            ('html_page', b'<!doctype html><html><body>Hello</body></html>', 'text/html'),
+            ('json_body', b'{"error": "not an image"}', 'application/json'),
+            ('empty_body', b'', 'image/png'),
+        ]
+        url = 'http://example.com/page'
+        for name, body, content_type in cases:
+            with self.subTest(case=name):
+                resolve_p, get_p = self._patch_http(
+                    lambda *a, _b=body, _ct=content_type, **kw: _make_mock_response(
+                        status_code=200, body=_b, content_type=_ct, url=url,
+                    )
+                )
+                with resolve_p, get_p:
+                    self.assertIsNone(
+                        Image.objects.create_for_url(url, owner=self.user)
+                    )
+                    self._assert_no_orphans()
+
+                    resp = self.client.post(
+                        reverse("pin-list"),
+                        data={'url': url},
+                        format="json",
+                    )
+                self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST, name)
+                self.assertIn('url', resp.json())
+                self._assert_no_orphans()
+
+    def test_200_corrupt_or_truncated_image_bytes_rejected_without_orphans(self):
+        png = _make_image_bytes('PNG', (200, 200))
+        jpg = _make_image_bytes('JPEG', (200, 200))
+        gif = _make_image_bytes('GIF', (200, 200))
+        webp = _make_image_bytes('WEBP', (200, 200))
+        cases = [
+            ('corrupt_png_header', png[:33] + b'garbage' * 10, 'image/png'),
+            ('truncated_png_tail', png[:-20], 'image/png'),
+            ('png_without_idat', png[:33] + png[-12:], 'image/png'),
+            ('truncated_jpeg', jpg[:-100], 'image/jpeg'),
+            ('truncated_gif', gif[:-50], 'image/gif'),
+            ('truncated_webp', webp[:-20], 'image/webp'),
+            ('zero_dimension_png', _make_png_ihdr_only(0, 0), 'image/png'),
+            ('decompression_bomb_png', _make_png_ihdr_only(50000, 50000), 'image/png'),
+        ]
+        url = 'http://example.com/corrupt.png'
+        for name, body, content_type in cases:
+            with self.subTest(case=name):
+                resolve_p, get_p = self._patch_http(
+                    lambda *a, _b=body, _ct=content_type, **kw: _make_mock_response(
+                        status_code=200, body=_b, content_type=_ct, url=url,
+                    )
+                )
+                with resolve_p, get_p:
+                    self.assertIsNone(
+                        Image.objects.create_for_url(url, owner=self.user),
+                        name,
+                    )
+                    self._assert_no_orphans()
+
+                    resp = self.client.post(
+                        reverse("pin-list"),
+                        data={'url': url},
+                        format="json",
+                    )
+                self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST, name)
+                self.assertIn('url', resp.json())
+                self._assert_no_orphans()
+
+    def test_request_exception_rejected_cleanly(self):
+        url = 'http://example.com/timeout.png'
+        for exc in (
+            requests.Timeout('timed out'),
+            requests.ConnectionError('connection refused'),
+        ):
+            with self.subTest(exc=type(exc).__name__):
+                resolve_p, get_p = self._patch_http(exc)
+                with resolve_p, get_p:
+                    with self.assertRaises(ImageFetchError):
+                        Image.objects.create_for_url(url, owner=self.user)
+                    self._assert_no_orphans()
+
+                    resp = self.client.post(
+                        reverse("pin-list"),
+                        data={'url': url},
+                        format="json",
+                    )
+                self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn('url', resp.json())
+                self._assert_no_orphans()
+
+    def test_image_upload_endpoint_rejects_truncated_jpeg_without_orphans(self):
+        trunc_jpg = _make_image_bytes('JPEG', (200, 200))[:-100]
+        uploaded = SimpleUploadedFile('trunc.jpg', trunc_jpg, content_type='image/jpeg')
+        resp = self.client.post(
+            reverse("image-list"),
+            {'image': uploaded},
+            format="multipart",
+        )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('image', resp.json())
+        self._assert_no_orphans()
+
+    def test_thumbnail_failure_rolls_back_db_and_deletes_saved_file(self):
+        url = 'http://example.com/pic.png'
+        body = _make_image_bytes('PNG', (120, 80))
+        resolve_p, get_p = self._patch_http(
+            lambda *a, **kw: _make_mock_response(
+                status_code=200, body=body, content_type='image/png', url=url,
+            )
+        )
+        with resolve_p, get_p, mock.patch(
+            'core.models.Thumbnail.objects.get_or_create_at_sizes',
+            side_effect=OSError('thumbnail write failed'),
+        ):
+            self.assertIsNone(
+                Image.objects.create_for_url(url, owner=self.user)
+            )
+            self._assert_no_orphans()
+
+            resp = self.client.post(
+                reverse("pin-list"),
+                data={'url': url},
+                format="json",
+            )
+        self.assertEqual(resp.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn('url', resp.json())
+        self._assert_no_orphans()
+
+    def test_valid_image_urls_succeed_with_dimensions_and_thumbnails(self):
+        cases = [
+            ('png', 'PNG', '.png', 'image/png', 'http://example.com/pic.png?w=800&v=2#top'),
+            ('jpeg_octet_stream', 'JPEG', '.jpg', 'application/octet-stream', 'http://example.com/download?id=42'),
+            ('gif', 'GIF', '.gif', 'image/gif', 'http://example.com/anim.gif'),
+            ('webp', 'WEBP', '.webp', 'image/webp', 'http://example.com/photo.webp?fmt=auto'),
+        ]
+        for name, fmt, expected_ext, content_type, url in cases:
+            with self.subTest(case=name):
+                body = _make_image_bytes(fmt, (120, 80))
+                resolve_p, get_p = self._patch_http(
+                    _make_mock_response(
+                        status_code=200,
+                        body=body,
+                        content_type=content_type,
+                        url=url,
+                    )
+                )
+                with resolve_p, get_p:
+                    resp = self.client.post(
+                        reverse("pin-list"),
+                        data={'url': url, 'referer': 'http://example.com/'},
+                        format="json",
+                    )
+                self.assertEqual(
+                    resp.status_code, status.HTTP_201_CREATED, resp.content
+                )
+                data = resp.json()
+                self.assertEqual(data['image']['width'], 120)
+                self.assertEqual(data['image']['height'], 80)
+                self.assertIsNotNone(data['image']['standard'])
+                self.assertIsNotNone(data['image']['thumbnail'])
+                self.assertIsNotNone(data['image']['square'])
+                pin = Pin.objects.get(pk=data['id'])
+                self.assertTrue(
+                    pin.image.image.name.endswith(expected_ext),
+                    pin.image.image.name,
+                )
+                self.assertGreater(pin.image.image.size, 0)
+                _teardown_models()
